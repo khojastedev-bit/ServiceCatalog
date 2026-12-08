@@ -83,7 +83,7 @@ Relationships are drawn as curved (cubic Bézier) edges:
 
 ## Releasing
 
-Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, ...); enable the check with `git config core.hooksPath .githooks`. GitHub Actions computes the next version, builds the package, and publishes it to nuget.org when the repository secret `NUGET_API_KEY` is configured. Without the secret, builds still produce a downloadable package. The [Dockerfile](Dockerfile) supports local releases too. See [Versioning](docs/VERSIONING.md) and [Build and release](docs/BUILD-AND-RELEASE.md).
+Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, ...); enable the check with `git config core.hooksPath .githooks`. GitHub Actions computes the next version, builds the package, and publishes it to nuget.org using Trusted Publishing (OIDC). Configure the NuGet trust policy as described in [Build and release](docs/BUILD-AND-RELEASE.md); no long-lived API key secret is needed in GitHub. The [Dockerfile](Dockerfile) supports local releases too. See [Versioning](docs/VERSIONING.md).
 
 ## Documentation
 

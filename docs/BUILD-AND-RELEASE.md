@@ -6,7 +6,19 @@ The release artifact is the NuGet package `ServiceCatalog`, a .NET tool (about 3
 
 Pushes to `main` and `develop`, pull requests, and manual workflow runs build a NuGet package with the .NET 10 SDK. Download the `nuget-package` artifact from the Actions run.
 
-To enable publication, create a nuget.org API key scoped to pushing `ServiceCatalog`, then add it as the repository Actions secret `NUGET_API_KEY`. Never commit the key. Without the secret, the workflow builds the package and reports that publication is waiting for credentials. After adding the secret, run **Build and release** manually from the Actions page.
+To enable publication, create a Trusted Publishing policy in the nuget.org account `mkhojaste84`:
+
+| Field | Value |
+| --- | --- |
+| Policy Name | `ServiceCatalog-GitHub` |
+| Package Owner | `mkhojaste84` |
+| CI/CD Provider | `GitHub Actions` |
+| Repository Owner | `khojastedev-bit` |
+| Repository | `ServiceCatalog` |
+| Workflow File | `release.yml` (file name only) |
+| Environment | Leave empty; the workflow does not use an environment |
+
+If scopes are shown, allow publishing new packages and new versions, restricted to the package pattern `ServiceCatalog`. Save the policy, then run **Build and release** manually on `main` from the GitHub Actions page. The publish job requests an OIDC token and exchanges it using `NuGet/login@v1` for a temporary NuGet API key. No `NUGET_API_KEY` repository secret is required. Without a matching policy, authentication fails; the package remains available as a build artifact.
 
 The workflow publishes release branches to nuget.org and uses its GitHub token to push the release tag after a successful NuGet push. The first release is `1.1.0`; subsequent versions come from Conventional Commits.
 
