@@ -1,0 +1,198 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div id="cy" class="graph-canvas" @ref="host">
+    <svg class="graph-svg" xmlns="http://www.w3.org/2000/svg" @onclick="() => OnSelect.InvokeAsync(null)">
+        <defs>
+            @* One arrowhead per relationship type, in the type's colour. *@
+            <marker id="arrow-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#4b5563" />
+            </marker>
+            @foreach (var type in Scene?.Model.Types.Relationships.Values ?? [])
+            {
+                <marker id="@MarkerId(type.Id)" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="@type.Color" />
+                </marker>
+            }
+        </defs>
+        <g class="viewport" @ref="viewport">
+            @if (Scene is not null)
+            {
+                var types = Scene.Model.Types;
+                @foreach (var section in Scene.VisibleNodes.Where(n => n.IsSection))
+                {
+                    <g class="section role-@section.SectionRole" @key="section.Id">
+                        <rect x="@N(section.Left)" y="@N(section.Top)" width="@N(section.Width)" height="@N(section.Height)" rx="4" />
+                        <text x="@N(section.X)" y="@N(section.Top + 24)" text-anchor="middle">@section.Name</text>
+                    </g>
+                }
+
+                @foreach (var route in Scene.Routes)
+                {
+                    var edge = route.Edge;
+                    var type = types.Relationship(edge.Via);
+                    var marker = types.IsKnownRelationship(edge.Via) ? MarkerId(type.Id) : "arrow-default";
+                    <g class="edge @(edge.Id == SelectedId ? "selected" : "")" data-gid="@edge.Id" @key="edge.Id"
+                       @onclick="() => OnSelect.InvokeAsync(edge.Id)" @onclick:stopPropagation="true">
+                        <title>@type.Label · @edge.Channel</title>
+                        <path class="edge-hit" d="@route.Path" />
+                        <path class="edge-line" d="@route.Path" stroke="@type.Color" stroke-dasharray="@type.DashArray" marker-end="url(#@marker)" />
+                    </g>
+                }
+
+                @foreach (var node in Scene.VisibleNodes.Where(n => !n.IsSection))
+                {
+                    if (node.Kind == "more")
+                    {
+                        <g class="@NodeClass(node) shape-badge" data-gid="@node.Id" @key="node.Id"
+                           @onclick="() => SelectNode(node)" @onclick:stopPropagation="true">
+                            <title>...more</title>
+                            <rect class="shape more-badge" x="@N(node.Left)" y="@N(node.Top)" width="@N(node.Width)" height="@N(node.Height)" rx="13" />
+                            <text class="more-badge-text" x="@N(node.X)" y="@N(node.Y + 4)" text-anchor="middle">...more</text>
+                        </g>
+                    }
+                    else
+                    {
+                    var style = types.Node(node.Kind);
+                    var shape = node.IsHeading ? "box" : style.Shape;
+                    // The person shape keeps its label in the body under the head.
+                    var labelTop = shape == "person" ? node.Top + 26 : node.Top;
+                    <g class="@NodeClass(node) shape-@shape" data-gid="@(node.IsSelectable ? node.Id : null)" @key="node.Id"
+                       @onclick="() => SelectNode(node)" @onclick:stopPropagation="true">
+                        <title>@style.Label</title>
+                        @switch (shape)
+                        {
+                            case "rounded":
+                                <rect class="shape" x="@N(node.Left)" y="@N(node.Top)" width="@N(node.Width)" height="@N(node.Height)" rx="16" fill="@style.Fill" stroke="@style.Stroke" />
+                                break;
+                            case "ellipse":
+                                <ellipse class="shape" cx="@N(node.X)" cy="@N(node.Y)" rx="@N(node.Width / 2)" ry="@N(node.Height / 2)" fill="@style.Fill" stroke="@style.Stroke" />
+                                break;
+                            case "hexagon":
+                                <polygon class="shape" points="@Hexagon(node)" fill="@style.Fill" stroke="@style.Stroke" />
+                                break;
+                            case "cylinder":
+                                <path class="shape" d="@Cylinder(node)" fill="@style.Fill" stroke="@style.Stroke" />
+                                <path class="shape-detail" d="@CylinderRim(node)" fill="none" stroke="@style.Stroke" />
+                                break;
+                            case "person":
+                                <circle class="shape" cx="@N(node.X)" cy="@N(node.Top + 11)" r="11" fill="@style.Fill" stroke="@style.Stroke" />
+                                <rect class="shape" x="@N(node.Left)" y="@N(node.Top + 26)" width="@N(node.Width)" height="@N(node.Height - 26)" rx="14" fill="@style.Fill" stroke="@style.Stroke" />
+                                break;
+                            default:
+                                <rect class="shape" x="@N(node.Left)" y="@N(node.Top)" width="@N(node.Width)" height="@N(node.Height)" fill="@style.Fill" stroke="@style.Stroke" />
+                                break;
+                        }
+                        <foreignObject x="@N(node.Left)" y="@N(labelTop)" width="@N(node.Width)" height="@N(node.Bottom - labelTop)">
+                            <div class="node-label">@node.DisplayLabel</div>
+                        </foreignObject>
+                        @if (node.Environments is { Count: > 0 })
+                        {
+                            <g class="address-trigger" @onclick="() => OnEnvironments.InvokeAsync(node)" @onclick:stopPropagation="true">
+                                <title>@node.Name environments</title>
+                                <circle cx="@N(node.Right - 12)" cy="@N(labelTop + 12)" r="10" />
+                                <text x="@N(node.Right - 12)" y="@N(labelTop + 20)" text-anchor="middle">*</text>
+                            </g>
+                        }
+                    </g>
+                    }
+                }
+            }
+        </g>
+    </svg>
+</div>
+
+@code {
+    private static string MarkerId(string via) => "arrow-" + System.Text.RegularExpressions.Regex.Replace(via, "[^A-Za-z0-9_-]", "_");
+
+    private static string Hexagon(GraphNode n)
+    {
+        var inset = Math.Min(22, n.Width / 6);
+        return string.Join(' ', new[] { (n.Left + inset, n.Top), (n.Right - inset, n.Top), (n.Right, n.Y), (n.Right - inset, n.Bottom), (n.Left + inset, n.Bottom), (n.Left, n.Y) }
+            .Select(p => $"{N(p.Item1)},{N(p.Item2)}"));
+    }
+
+    private const double Rim = 8;
+
+    private static string Cylinder(GraphNode n) =>
+        $"M {N(n.Left)} {N(n.Top + Rim)} A {N(n.Width / 2)} {N(Rim)} 0 0 1 {N(n.Right)} {N(n.Top + Rim)} V {N(n.Bottom - Rim)} A {N(n.Width / 2)} {N(Rim)} 0 0 1 {N(n.Left)} {N(n.Bottom - Rim)} Z";
+
+    private static string CylinderRim(GraphNode n) =>
+        $"M {N(n.Left)} {N(n.Top + Rim)} A {N(n.Width / 2)} {N(Rim)} 0 0 0 {N(n.Right)} {N(n.Top + Rim)}";
+
+    private ElementReference host;
+    private ElementReference viewport;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<GraphCanvas>? self;
+    private string? fittedSignature;
+    private string? shownFocus;
+
+    [Parameter, EditorRequired] public GraphScene? Scene { get; set; }
+    [Parameter] public string? SelectedId { get; set; }
+    [Parameter] public string? FocusNodeId { get; set; }
+
+    /// <summary>Raised with the clicked node or edge id, or null for empty space.</summary>
+    [Parameter] public EventCallback<string?> OnSelect { get; set; }
+    [Parameter] public EventCallback<GraphNode> OnEnvironments { get; set; }
+
+    /// <summary>Bump to fit the diagram again (a new view was built).</summary>
+    [Parameter] public int FitVersion { get; set; }
+
+    private static string N(double value) => value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    private string NodeClass(GraphNode node) => string.Join(' ', new[]
+    {
+        "node",
+        $"kind-{node.Kind}",
+        node.Status == "placeholder" ? "placeholder" : null,
+        node.Reference ? "reference" : null,
+        node.Id == FocusNodeId || node.Id == SelectedId ? "selected" : null,
+        node.IsSelectable ? "selectable" : null,
+    }.Where(c => c is not null));
+
+    private Task SelectNode(GraphNode node) => node.IsSelectable ? OnSelect.InvokeAsync(node.Id) : Task.CompletedTask;
+
+    [JSInvokable]
+    public async Task<double[]?> MiddleClick(string? id)
+    {
+        if (id is not null) await OnSelect.InvokeAsync(id);
+        var center = Scene?.CenterOf(id ?? SelectedId ?? FocusNodeId);
+        return center is { } c ? [c.X, c.Y] : null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/catalog.js");
+            self = DotNetObjectReference.Create(this);
+            await module.InvokeVoidAsync("initGraph", host, viewport, self);
+        }
+        if (module is null || Scene is null) return;
+        var signature = $"{FitVersion}";
+        if (fittedSignature != signature)
+        {
+            fittedSignature = signature;
+            var (x, y, width, height) = Scene.Bounds;
+            await module.InvokeVoidAsync("fit", host, x, y, width, height);
+        }
+        var focusKey = $"{FitVersion}|{FocusNodeId}";
+        if (focusKey != shownFocus)
+        {
+            shownFocus = focusKey;
+            if (Scene.FocusBounds is var (fx, fy, fw, fh)) await module.InvokeVoidAsync("ensureVisible", host, fx, fy, fw, fh);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (module is not null) await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        self?.Dispose();
+    }
+}

@@ -1,0 +1,8 @@
+bin/
+obj/
+**/bin/
+**/obj/
+nupkgs/
+.idea/
+.vs/
+*.user

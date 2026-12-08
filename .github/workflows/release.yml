@@ -1,0 +1,65 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.version.outputs.RELEASE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Pack
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: bash scripts/release.sh pack nupkgs
+      - name: Read release decision
+        id: version
+        run: cat nupkgs/version.env >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuget-package
+          path: nupkgs/*.nupkg
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && needs.build.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish to nuget.org and push release tag
+        env:
+          BRANCH: ${{ github.ref_name }}
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          GIT_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then
+            echo "::notice::Set the NUGET_API_KEY repository secret, then run this workflow again to publish. The package is available in build artifacts."
+            exit 0
+          fi
+          bash scripts/release.sh publish nupkgs

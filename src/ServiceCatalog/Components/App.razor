@@ -1,0 +1,36 @@
+﻿<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <title>Service Catalog</title>
+    <link rel="icon" type="image/svg+xml" href="@Assets["images/charisma-logo.svg"]" />
+    <ResourcePreloader />
+    <link rel="stylesheet" href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["ServiceCatalog.styles.css"]" />
+    <ImportMap />
+    <HeadOutlet @rendermode="InteractiveNoPrerender" />
+</head>
+
+<body>
+    @* Shown until the interactive app has rendered (hidden by CSS once .catalog-app exists). *@
+    <div id="app-loading" role="status" aria-live="polite">
+        <img src="@Assets["images/charisma-logo.svg"]" alt="Charisma" class="loading-logo" />
+        <div class="loading-bar"><span></span></div>
+        <p>Loading the catalog…</p>
+    </div>
+    <Routes @rendermode="InteractiveNoPrerender" />
+    <ReconnectModal />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
+</body>
+
+</html>
+
+@code {
+    // The catalog is read from disk per circuit; prerendering would only read it twice.
+    private static readonly IComponentRenderMode InteractiveNoPrerender = new InteractiveServerRenderMode(prerender: false);
+}

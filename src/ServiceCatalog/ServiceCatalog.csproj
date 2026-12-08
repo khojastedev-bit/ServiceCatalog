@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    Service Catalog: Blazor Server (MudBlazor) UI plus maintenance commands, shipped as a .NET tool.
+    The package holds no catalog data; it reads and writes the KnowledgeBase config folder.
+    Pack: dotnet pack src/ServiceCatalog -c Release
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <RollForward>Major</RollForward>
+    <AssemblyName>service-catalog</AssemblyName>
+    <RootNamespace>ServiceCatalog</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>service-catalog</ToolCommandName>
+    <PackageId>ServiceCatalog</PackageId>
+    <!-- Seed / local pack default; releases override via scripts/version.sh (Conventional Commits). -->
+    <Version>1.1.0</Version>
+    <Authors>Service Catalog maintainers</Authors>
+    <Description>Service Catalog: interactive C4 viewer and editor driven by per-facet config files in a project's configs/ folder (app.context.json, app.containers.json, ...). Start with: service-catalog init</Description>
+    <PackageTags>c4;architecture;documentation;catalog;tool</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/khojastedev-bit/ServiceCatalog</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/khojastedev-bit/ServiceCatalog.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)..\..\nupkgs</PackageOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MudBlazor" Version="9.13.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+</Project>

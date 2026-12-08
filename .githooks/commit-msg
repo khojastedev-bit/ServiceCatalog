@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Rejects commit messages that do not follow Conventional Commits, because releases are versioned from them.
+# Enable once per clone:  git config core.hooksPath .githooks
+#
+#   <type>[(scope)][!]: <description>
+#   types: feat fix perf refactor revert docs chore style test build ci
+#   "!" or a "BREAKING CHANGE:" footer marks a breaking change (major version).
+subject="$(head -n 1 "$1")"
+
+case "$subject" in
+  Merge\ *|Revert\ *|fixup!*|squash!*|amend!*) exit 0 ;;
+esac
+
+pattern='^(feat|fix|perf|refactor|revert|docs|doc|chore|style|test|build|ci)(\([a-z0-9._/ -]+\))?!?: .+'
+if [[ "$subject" =~ $pattern ]]; then
+  exit 0
+fi
+
+cat >&2 <<'EOF'
+Commit message does not follow Conventional Commits:
+
+  <type>[(scope)][!]: <description>
+
+  feat      new feature                    -> minor release
+  fix       bug fix                        -> patch release
+  perf      performance improvement        -> patch release
+  refactor  code change, same behaviour    -> patch release
+  revert    revert of an earlier commit    -> patch release
+  docs      documentation only             -> no release
+  chore     maintenance, dependencies      -> no release
+  style / test / build / ci                -> no release
+
+  Add "!" after the type, or a "BREAKING CHANGE:" footer, for a major release.
+  Example: feat(diagram): route edges around nodes
+EOF
+exit 1
